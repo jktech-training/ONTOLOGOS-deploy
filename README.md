@@ -1,126 +1,146 @@
 # Ontologos deployment
 
-Public deployment automation for the private [ONTOLOGOS_V1](https://github.com/jktech-training/ONTOLOGOS_V1) application.
-
-Deployment is on demand. A maintainer will select a component, source commit and target environment in GitHub Actions. Creating this repository does not deploy or modify the running application.
+Public, on-demand deployment automation for the private [ONTOLOGOS_V1](https://github.com/jktech-training/ONTOLOGOS_V1) application. Maintainers will run workflows manually, choosing the component, approved source commit and target environment.
 
 ## Setup status
 
+Verified on 8 December 2026. Configuration saved in the console is distinct from a successful workflow authentication test.
+
 | Step | Status |
 |---|---|
-| Create public repository in jktech-training | Complete |
-| Verify JktechTraining has Admin access to the private source repository | Complete |
-| Configure GitHub App source access | Pending |
-| Configure optional cross-repository trigger access | Pending; unnecessary for direct manual runs |
-| Configure Google Cloud OIDC federation | Pending |
-| Add and validate manual build/deployment workflows | Pending |
+| Public ONTOLOGOS-deploy repository in jktech-training | Complete |
+| JktechTraining Admin access to ONTOLOGOS_V1 | Verified |
+| Organization-owned Source Reader GitHub App | Created and installed; only ONTOLOGOS_V1 selected |
+| App signing key and Actions secret | Pending; source checkout is not yet operational |
+| Google Cloud workload identity pool and GitHub OIDC provider | Created, enabled and saved configuration verified |
+| Service-account connection / resource IAM permissions | Not configured by this setup |
+| Manual OIDC token-exchange verification workflow | Pending |
+| Application build/deployment workflows | Pending |
+| Separate cross-repository trigger credential | Not configured; unnecessary for direct manual runs |
 
-Update this table after each step has been verified. Never record a planned permission or resource as already configured.
+No application deployment, service-account JSON key or personal access token has been created by this setup.
 
 ## Repository boundaries
 
 | Repository | Contents |
 |---|---|
-| Private ONTOLOGOS_V1 | Application code, tests, build definitions and application configuration templates |
-| Public ONTOLOGOS-deploy | Workflows and deployment documentation suitable for public visibility |
+| Private ONTOLOGOS_V1 | Application source, tests, build definitions and application configuration templates |
+| Public ONTOLOGOS-deploy | Workflows and documentation suitable for public visibility |
 
-Never commit application source, customer data, credentials, .env files, private keys, database exports or Terraform state here. A private-source checkout is temporary runner data; it must not be published in logs, artifacts, caches or workflow summaries.
+Never commit application source, customer data, credentials, .env files, private keys, database exports or Terraform state here. Private source checked out by a runner must not appear in public logs, artifacts, caches or workflow summaries.
 
-Standard GitHub-hosted runners are free for public repository workflows, subject to usage limits. Private-repository trigger jobs and Google Cloud usage have their own billing. Calling a public reusable workflow from a private workflow does not move billing to the public repository.
+Standard GitHub-hosted runners are free for public repository workflows, subject to usage limits. Private trigger jobs and Google Cloud usage are billed separately. Calling a public reusable workflow from a private workflow does not move billing to the public repository.
 
-## Step 1: Repository foundation
+## 1. GitHub App: private-source read access
 
-1. Keep this repository public and application source private.
-2. Limit workflow modification to trusted maintainers. Review workflow changes before running them with credentials.
-3. Use manual workflow_dispatch as the initial deployment entry point. Do not enable push deployments.
-4. Pin third-party actions to reviewed full commit SHAs when adding executable workflows.
-5. Start with source checkout and build validation, then add cloud authentication, then deployment.
-6. Keep the previous deployment revision/image available for rollback.
-
-## Step 2: GitHub App for private-source read access
-
-Preferred app name: Ontologos Source Reader (the registered name must be globally unique).
-
-1. Open jktech-training organization Settings > Developer settings > GitHub Apps > New GitHub App. Organization ownership is preferred; JktechTraining repository Admin access alone does not prove permission to register an organization-owned app.
-2. Set the homepage to this repository. Disable webhooks; no callback or webhook server is needed for installation-token automation.
-3. Request repository Contents: Read-only. Metadata: Read-only is implicit. Request no organization permissions, account permissions, write permissions or event subscriptions.
-4. Restrict installation availability to this account/organization where the GitHub form permits it.
-5. Review and approve the app registration and installation. Install on Only select repositories > ONTOLOGOS_V1.
-6. Generate the app private key and store it as an Actions secret in ONTOLOGOS-deploy named SOURCE_APP_PRIVATE_KEY. Do not paste the key into documentation, issues, logs or chat.
-7. Store the non-secret app ID as Actions variable SOURCE_APP_ID.
-8. The workflow must mint a short-lived installation token limited to ONTOLOGOS_V1 with Contents: Read. Checkout uses persist-credentials: false and a validated exact source commit.
-9. Verify source read succeeds and that the token has no source write permission. Revoke temporary credentials after migration.
-
-An organization owner may need to perform registration or approve installation. Do not widen access to all organization repositories to work around an approval requirement.
-
-## Step 3: Keep trigger access separate
-
-Direct manual runs from this public repository need no separate dispatch credential. A user with the required repository access can click Actions > select workflow > Run workflow.
-
-If a private-repository button/job must trigger the public pipeline later, create a separate Ontologos Deploy Dispatcher app:
-
-- Install it only on ONTOLOGOS-deploy.
-- For workflow_dispatch, request Actions: Write. For repository_dispatch, the endpoint instead requires Contents: Write. Choose one mechanism and grant only its required permission.
-- Store its app key only in the private repository as DISPATCH_APP_PRIVATE_KEY, with its ID in DISPATCH_APP_ID.
-- Never reuse SOURCE_APP_PRIVATE_KEY for dispatching, or grant the reader app write access.
-- A dispatch payload must contain only validated identifiers such as an approved source SHA, component and environment; never secrets or customer data.
-- The receiving workflow must fix the source repository, validate permitted inputs and never interpolate untrusted input directly into shell commands.
-
-### Temporary fine-grained PAT alternative
-
-Use only if GitHub App setup is blocked. Set a short explicit expiration (30 days or the organization's shorter policy), select jktech-training as resource owner and select the single required repository.
-
-| Token | Selected repository | Permission | Stored in |
-|---|---|---|---|
-| SOURCE_READ_TOKEN | ONTOLOGOS_V1 only | Contents: Read-only | ONTOLOGOS-deploy Actions secrets |
-| DEPLOY_TRIGGER_TOKEN, optional | ONTOLOGOS-deploy only | Actions: Write for workflow_dispatch; Contents: Write for repository_dispatch | ONTOLOGOS_V1 Actions secrets |
-
-Do not create a classic broad repo-scope PAT. Do not reuse a personal token across the two access paths. Organization approval may be required. Replace and revoke temporary PATs after app installation-token access works.
-
-## Step 4: Google Cloud OIDC federation
-
-Use Workload Identity Federation to obtain short-lived Google Cloud credentials. Do not download or upload a Google service-account JSON key.
-
-Record non-secret deployment configuration in repository/environment variables:
-
-| Variable | Value to record after verification |
+| Setting | Verified value |
 |---|---|
-| GCP_PROJECT_ID | Approved target project |
-| GCP_PROJECT_NUMBER | Numeric project number |
-| GCP_REGION | Approved deployment region |
-| GCP_WIF_PROVIDER | Full projects/.../locations/global/workloadIdentityPools/.../providers/... resource name |
-| GCP_SERVICE_ACCOUNT | Dedicated deployment service-account email |
-| SOURCE_APP_ID | Source Reader app ID |
+| Owner | jktech-training |
+| App | jktech-ontologos-source-reader |
+| App ID | 6114617 |
+| Installation ID | 190428210 |
+| Selected private repository | jktech-training/ONTOLOGOS_V1 only |
+| Permissions | Contents: Read-only; mandatory Metadata: Read-only |
+| Write / trigger permissions | None |
+| Webhooks | Disabled |
 
-Administrator setup:
+[App settings](https://github.com/organizations/jktech-training/settings/apps/jktech-ontologos-source-reader) · [Installed app and repository scope](https://github.com/organizations/jktech-training/settings/installations/190428210)
 
-1. Verify the active Google identity and target project. Enable the IAM, IAM Service Account Credentials, Security Token Service and relevant deployment APIs as required.
-2. Create a dedicated deployment service account. Do not grant Owner or Editor. Runtime service accounts remain separate from the deployment identity.
-3. Create an Ontologos workload identity pool and a GitHub OIDC provider with issuer https://token.actions.githubusercontent.com.
-4. Map google.subject to assertion.sub, attribute.repository_id to assertion.repository_id and attribute.repository_owner_id to assertion.repository_owner_id.
-5. Obtain the actual numeric GitHub organization and deployment repository IDs. Do not substitute the private source repository ID or guess these values.
-6. Restrict the provider to the exact numeric organization ID AND deployment repository ID, refs/heads/main, the intended workflow path and event_name == workflow_dispatch. Extend deliberately if another trigger is approved later.
-7. For service-account impersonation, grant roles/iam.workloadIdentityUser on the dedicated service account only to the pool principalSet scoped by the deployment repository ID. Never bind the whole pool without repository restrictions.
-8. Grant the deployment service account only the resource permissions needed by the chosen component. Add registry push, service deployment, build or runtime-SA actAs permissions only after confirming the deployment method and resource scope. Do not give every workflow access to application runtime secrets.
-9. Configure a manual OIDC verification job with permissions contents: read and id-token: write. Authenticate with the provider and dedicated service account; never print access tokens or credential files.
-10. Confirm the expected identity authenticates, and review that a different repository, workflow or branch fails the trust conditions. Do not loosen the condition to make a failing test pass.
+To finish source checkout:
 
-Protect workflow changes: anyone who can run modified source with deployment credentials may be able to access those credentials or cloud resources. Use reviewed commits, short-lived source tokens and minimum per-job permissions.
+1. Generate the app signing private key and store it in this repository's Actions secrets as SOURCE_APP_PRIVATE_KEY. Never paste it into documentation, issues, logs or chat.
+2. Set Actions variable SOURCE_APP_ID to 6114617.
+3. Mint a short-lived installation token restricted to ONTOLOGOS_V1 with Contents: Read. Checkout must use persist-credentials: false and a validated exact source commit.
+4. Verify checkout succeeds and that the token has no source write permission. Installing the app alone does not complete this verification.
 
-## Step 5: First on-demand workflow
+## 2. Google Cloud GitHub OIDC provider
 
-Implement in small verified stages:
+The pool and provider were created and verified by reopening the saved provider settings. This is keyless federation; no Google service-account JSON key is needed.
 
-1. Manual source-checkout validation using the Source Reader app.
-2. Frontend tests and build with placeholder non-secret build settings. Do not expose confidential diagnostics or upload source/build artifacts publicly.
-3. Separate OIDC authentication verification.
-4. Build image into private Artifact Registry with the source SHA recorded.
-5. Deploy one confirmed development target, then run the agreed smoke check.
-6. Add remaining components using explicit source-folder, entry-point, runtime and service mappings; do not guess handlers from folder names.
+| Setting | Saved value |
+|---|---|
+| Project ID | datamanagement-coip |
+| Project number | 494065903645 |
+| Pool ID | ontologos-github |
+| Provider ID | github-actions |
+| Pool / provider status | Enabled |
+| Issuer | https://token.actions.githubusercontent.com |
+| Audience | Default provider canonical resource audience |
+| GitHub organization ID | 259077067 |
+| Deployment repository ID | 1488309962 |
+| Allowed branch | refs/heads/main |
+| Allowed event | workflow_dispatch |
+| Allowed workflow | .github/workflows/verify-oidc.yml in ONTOLOGOS-deploy |
 
-Use an allowlist for component/environment inputs and accept an exact validated source SHA. Run from the reviewed main workflow. Keep a per-target concurrency group so simultaneous manual deployments do not race.
+[Identity pool](https://console.cloud.google.com/iam-admin/workload-identity-pools/pool/ontologos-github?project=datamanagement-coip) · [Provider configuration](https://console.cloud.google.com/iam-admin/workload-identity-pools/pool/ontologos-github/provider/github-actions?project=datamanagement-coip)
 
-Before deploying, confirm current service names, authoritative branches, environment needs, runtime compatibility, shared network dependencies, required secrets and one smoke-test flow with the application team.
+Set the non-secret GCP_WIF_PROVIDER variable to:
+
+~~~text
+projects/494065903645/locations/global/workloadIdentityPools/ontologos-github/providers/github-actions
+~~~
+
+Default audience:
+
+~~~text
+https://iam.googleapis.com/projects/494065903645/locations/global/workloadIdentityPools/ontologos-github/providers/github-actions
+~~~
+
+Saved attribute mappings:
+
+| Google attribute | GitHub OIDC claim |
+|---|---|
+| google.subject | assertion.sub |
+| attribute.repository_id | assertion.repository_id |
+| attribute.repository_owner_id | assertion.repository_owner_id |
+
+Saved CEL attribute condition (all clauses must pass):
+
+~~~text
+assertion.repository_owner_id == '259077067' &&
+assertion.repository_id == '1488309962' &&
+assertion.ref == 'refs/heads/main' &&
+assertion.event_name == 'workflow_dispatch' &&
+assertion.workflow_ref == 'jktech-training/ONTOLOGOS-deploy/.github/workflows/verify-oidc.yml@refs/heads/main'
+~~~
+
+The numeric IDs are those of the deployment repository and its organization, not the private source repository. Other repositories, branches, events or workflow paths do not satisfy this condition. This has been checked in saved configuration; negative token-exchange tests have not yet been run.
+
+The trust currently permits only the verification workflow path. Before using another deployment workflow or trigger, deliberately review and update the condition; do not remove the restrictions to bypass an authentication failure.
+
+## 3. Finish cloud authentication and verify
+
+1. Create/select a dedicated Ontologos deployment service account, separate from application runtime identities. Do not grant Owner or Editor.
+2. For service-account impersonation, grant roles/iam.workloadIdentityUser on that service account only to this repository-scoped principal set:
+
+~~~text
+principalSet://iam.googleapis.com/projects/494065903645/locations/global/workloadIdentityPools/ontologos-github/attribute.repository_id/1488309962
+~~~
+
+3. Record GCP_PROJECT_ID=datamanagement-coip, GCP_PROJECT_NUMBER=494065903645, the provider path above, and the verified GCP_SERVICE_ACCOUNT email in repository/environment variables.
+4. Create .github/workflows/verify-oidc.yml on main with workflow_dispatch and job permissions contents: read and id-token: write. Pin third-party actions to reviewed full commit SHAs.
+5. Test token exchange without deploying the application or printing tokens/credential files. A provider existing and enabled is not proof of end-to-end authentication.
+6. Verify an unapproved repository/ref/workflow cannot authenticate. Add deployment resource permissions only when the target component and scope are confirmed.
+
+The provider alone does not grant access to application data or deployment resources. Keep service-account IAM bindings and resource permissions narrowly scoped and record them after verification.
+
+## 4. On-demand workflow sequence
+
+1. Validate private-source checkout using the Source Reader app.
+2. Run tests and build one component with non-secret placeholder build settings; keep confidential output out of public logs/artifacts.
+3. Verify OIDC authentication separately.
+4. Add private Artifact Registry publishing, then deployment to one confirmed development target and an agreed smoke check.
+5. Add remaining components using explicit source-folder, entry-point, runtime and service mappings. Retain the previous revision/image for rollback.
+
+Use allowlisted component/environment inputs, validated source SHAs, reviewed workflow changes and per-target concurrency. Confirm authoritative branches, service names, runtimes, required secrets and shared networking with the development team before deployment.
+
+## 5. Keep trigger access separate
+
+Manual runs directly in this public repository require no cross-repository trigger credential. Use Actions > select workflow > Run workflow after the workflow exists.
+
+If a private-repository job must trigger this repository later, use a separate Dispatcher app installed only on ONTOLOGOS-deploy. workflow_dispatch requires Actions: Write; repository_dispatch requires Contents: Write. Choose one mechanism, grant only that permission, and keep its private key in ONTOLOGOS_V1 rather than reusing the Source Reader key. Validate all incoming identifiers; never include secrets/customer data in dispatch payloads.
+
+If app setup is blocked, temporary fine-grained PATs must be separate, explicitly expiring (30 days or the organization's shorter policy), and limited to one selected repository: Contents: Read-only on ONTOLOGOS_V1 for source checkout; only the required trigger permission on ONTOLOGOS-deploy for optional dispatch. Revoke temporary PATs after app access works. Do not create a broad classic repo-scope PAT.
 
 ## References
 
