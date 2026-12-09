@@ -16,7 +16,7 @@ Last updated on 9 December 2026. Configuration saved in the console is distinct 
 | Dedicated deployment service account | Created and enabled; no keys; no project roles assigned by this setup |
 | Repository-scoped OIDC service-account binding | Saved and verified on 9 December 2026 |
 | Deployment resource IAM permissions | Pending confirmed targets |
-| Manual OIDC token-exchange verification workflow | Pending |
+| Manual OIDC token-exchange verification workflow | Created on main; run #1 passed on 9 December 2026 |
 | Application build/deployment workflows | Pending |
 | Separate cross-repository trigger credential | Not configured; unnecessary for direct manual runs |
 
@@ -110,7 +110,7 @@ The numeric IDs are those of the deployment repository and its organization, not
 
 The trust currently permits only the verification workflow path. Before using another deployment workflow or trigger, deliberately review and update the condition; do not remove the restrictions to bypass an authentication failure.
 
-## 3. Finish cloud authentication and verify
+## 3. Cloud authentication and verification
 
 1. Created and verified on 9 December 2026: `ontologos-deploy@datamanagement-coip.iam.gserviceaccount.com` (unique ID `118422170539912145108`). Enabled, with **No keys**. No project roles were assigned during creation. Keep runtime identities separate; do not grant Owner or Editor.
 2. Saved and verified on 9 December 2026: `roles/iam.workloadIdentityUser` on that service account only for this repository-scoped principal set:
@@ -119,10 +119,10 @@ The trust currently permits only the verification workflow path. Before using an
 principalSet://iam.googleapis.com/projects/494065903645/locations/global/workloadIdentityPools/ontologos-github/attribute.repository_id/1488309962
 ~~~
 
-3. Record GCP_PROJECT_ID=datamanagement-coip, GCP_PROJECT_NUMBER=494065903645, the provider path above, and the verified GCP_SERVICE_ACCOUNT email in repository/environment variables.
-4. Create .github/workflows/verify-oidc.yml on main with workflow_dispatch and job permissions contents: read and id-token: write. Pin third-party actions to reviewed full commit SHAs.
-5. Test token exchange without deploying the application or printing tokens/credential files. A provider existing and enabled is not proof of end-to-end authentication.
-6. Verify an unapproved repository/ref/workflow cannot authenticate. Add deployment resource permissions only when the target component and scope are confirmed.
+3. The verification workflow uses the project ID, provider path and service-account email explicitly as non-secret configuration. Repository/environment variables have not been configured by this setup; use them when adding target-specific deployment workflows.
+4. Created [.github/workflows/verify-oidc.yml](.github/workflows/verify-oidc.yml) on main with workflow_dispatch and only id-token: write at job scope. No checkout is needed for this authentication-only test. google-github-actions/auth is pinned to the official v3.0.0 commit 7c6bc770dae815cd3e89ee6cdf493a5fab2cc093.
+5. End-to-end authentication passed: [manual run #1](https://github.com/jktech-training/ONTOLOGOS-deploy/actions/runs/48247150595), triggered by JktechTraining on main on 9 December 2026 at 12:22 PM IST, workflow commit d57a81d29215f6fda6614305c56dfd2bc5751a4c. Overall status Success; authenticate job passed. The action exchanged the GitHub OIDC token and generated a 300-second service-account access token. The next step checked that a token was issued without printing it. No credential file, private source checkout, artifact upload or application deployment was performed.
+6. Negative token-exchange tests for unapproved repositories/refs/workflows remain pending. Add deployment resource permissions only when the target component and scope are confirmed.
 
 The provider alone does not grant access to application data or deployment resources. Keep service-account IAM bindings and resource permissions narrowly scoped and record them after verification.
 
