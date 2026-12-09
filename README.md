@@ -4,7 +4,7 @@ Public, on-demand deployment automation for the private [ONTOLOGOS_V1](https://g
 
 ## Setup status
 
-Verified on 8 December 2026. Configuration saved in the console is distinct from a successful workflow authentication test.
+Last updated on 9 December 2026. Configuration saved in the console is distinct from a successful workflow authentication test.
 
 | Step | Status |
 |---|---|
@@ -13,7 +13,9 @@ Verified on 8 December 2026. Configuration saved in the console is distinct from
 | Organization-owned Source Reader GitHub App | Created and installed; only ONTOLOGOS_V1 selected |
 | App signing key and Actions secret | Pending; source checkout is not yet operational |
 | Google Cloud workload identity pool and GitHub OIDC provider | Created, enabled and saved configuration verified |
-| Service-account connection / resource IAM permissions | Not configured by this setup |
+| Dedicated deployment service account | Created and enabled; no keys; no project roles assigned by this setup |
+| Repository-scoped OIDC service-account binding | Saved and verified on 9 December 2026 |
+| Deployment resource IAM permissions | Pending confirmed targets |
 | Manual OIDC token-exchange verification workflow | Pending |
 | Application build/deployment workflows | Pending |
 | Separate cross-repository trigger credential | Not configured; unnecessary for direct manual runs |
@@ -110,8 +112,8 @@ The trust currently permits only the verification workflow path. Before using an
 
 ## 3. Finish cloud authentication and verify
 
-1. Create/select a dedicated Ontologos deployment service account, separate from application runtime identities. Do not grant Owner or Editor.
-2. For service-account impersonation, grant roles/iam.workloadIdentityUser on that service account only to this repository-scoped principal set:
+1. Created and verified on 9 December 2026: `ontologos-deploy@datamanagement-coip.iam.gserviceaccount.com` (unique ID `118422170539912145108`). Enabled, with **No keys**. No project roles were assigned during creation. Keep runtime identities separate; do not grant Owner or Editor.
+2. Saved and verified on 9 December 2026: `roles/iam.workloadIdentityUser` on that service account only for this repository-scoped principal set:
 
 ~~~text
 principalSet://iam.googleapis.com/projects/494065903645/locations/global/workloadIdentityPools/ontologos-github/attribute.repository_id/1488309962
