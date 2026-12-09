@@ -11,8 +11,8 @@ Last updated on 9 December 2026. Configuration saved in the console is distinct 
 | Public ONTOLOGOS-deploy repository in jktech-training | Complete |
 | JktechTraining Admin access to ONTOLOGOS_V1 | Verified |
 | Organization-owned Source Reader GitHub App | Created and installed; only ONTOLOGOS_V1 selected |
-| App signing key and Actions secret | Pending manual key generation and secret entry; zero App keys and no repository secrets verified on 9 December 2026 |
-| Manual private source checkout verification | Workflow committed; execution pending signing key |
+| App signing key and Actions secret | SOURCE_APP_PRIVATE_KEY saved by the user; App signing and token creation verified on 9 December 2026 |
+| Manual private source checkout verification | Passed: run #1 on 9 December 2026 |
 | Google Cloud workload identity pool and GitHub OIDC provider | Created, enabled and saved configuration verified |
 | Dedicated deployment service account | Created and enabled; no keys; no project roles assigned by this setup |
 | Repository-scoped OIDC service-account binding | Saved and verified on 9 December 2026 |
@@ -49,14 +49,16 @@ Standard GitHub-hosted runners are free for public repository workflows, subject
 
 [App settings](https://github.com/organizations/jktech-training/settings/apps/jktech-ontologos-source-reader) · [Installed app and repository scope](https://github.com/organizations/jktech-training/settings/installations/190428210)
 
-To finish source checkout:
+Source checkout setup and verification:
 
-1. Generate the app signing private key and store it in this repository's Actions secrets as SOURCE_APP_PRIVATE_KEY. Never paste it into documentation, issues, logs or chat.
+1. The user saved the GitHub App signing private key as this repository's Actions secret SOURCE_APP_PRIVATE_KEY. Secret metadata was verified in GitHub on 9 December 2026; its value was not read. The successful installation-token action verifies that the saved signing key works. Never paste private keys into documentation, issues, logs or chat.
 2. The verification workflow uses the non-secret GitHub App Client ID `Iv23liBx6Tj4J0iuOZmI` directly; no SOURCE_APP_ID variable is required.
 3. Created [.github/workflows/verify-source-checkout.yml](.github/workflows/verify-source-checkout.yml) on main. It requests a short-lived installation token restricted to ONTOLOGOS_V1 with Contents: Read, checks the token repository scope and private repository ID, and checks out a validated full commit SHA. Authentication is supplied only to the fetch process, never persisted to Git configuration. Git output is captured rather than printed.
-4. After saving SOURCE_APP_PRIVATE_KEY, run **Verify private source checkout** on main with an exact 40-character source_sha. The workflow checks out private files only in an ephemeral temporary directory, verifies HEAD and README.md, then removes the checkout. No private code is executed, printed, cached or uploaded. The token action revokes its installation token in its post-job step. App permissions are read-only; no write test is attempted. A successful run and its evidence link are still pending.
+4. **Passed:** [private checkout run #1](https://github.com/jktech-training/ONTOLOGOS-deploy/actions/runs/48257469485), manually triggered by JktechTraining on main on 9 December 2026 at 1:34 PM IST. Overall Success; 13 seconds total, verify job 9 seconds. Deploy-repository commit: `7b56eed1e776fd3cd5b5c83e9bf060504b3d7481`. Requested and checked-out ONTOLOGOS_V1 commit: `07ec72c0e329d8397278f75f2a14401d20e40e3c`. The job verified that the token exposes exactly the private ONTOLOGOS_V1 repository (ID 1442684857), fetched and checked out that exact commit, checked HEAD and README.md, checked that no authentication header persisted in local Git configuration, and removed the temporary checkout. No private code was executed, printed, cached or uploaded; no artifacts were produced. The token action post-job cleanup completed successfully. App/token contents permissions are read-only; no source write operation was attempted.
 
-Manual credential step: open the App Credentials > Key pairs page, create a new signing key, and save the complete downloaded PEM file directly as the ONTOLOGOS-deploy repository Actions secret SOURCE_APP_PRIVATE_KEY. Do not create an OAuth client secret or a GCP service-account key. Never paste the PEM into chat or commit it. The browser tool requires the user to enter and submit new credentials themselves.
+To repeat: Actions > Verify private source checkout > Run workflow, choose main and supply the approved full source_sha. This proves checkout for the tested commit, not application build, tests or deployment. Git LFS contents and submodules are not included in this verification.
+
+For future signing-key rotation: open the App Credentials > Key pairs page, create a replacement signing key, and save its complete PEM directly as the ONTOLOGOS-deploy repository Actions secret SOURCE_APP_PRIVATE_KEY. Validate checkout with the replacement before revoking the previous key. Do not create an OAuth client secret or a GCP service-account key. Never paste the PEM into chat or commit it. The browser tool requires the user to enter and submit new credentials themselves.
 
 ## 2. Google Cloud GitHub OIDC provider
 
@@ -131,7 +133,7 @@ The provider alone does not grant access to application data or deployment resou
 
 ## 4. On-demand workflow sequence
 
-1. Validate private-source checkout using the Source Reader app.
+1. Private-source checkout validated using the Source Reader app; see the successful run above.
 2. Run tests and build one component with non-secret placeholder build settings; keep confidential output out of public logs/artifacts.
 3. Verify OIDC authentication separately.
 4. Add private Artifact Registry publishing, then deployment to one confirmed development target and an agreed smoke check.
